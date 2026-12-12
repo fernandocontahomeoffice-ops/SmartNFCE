@@ -1,0 +1,6 @@
+{
+  "name": "SmartNFC",
+  "description": "Gestão inteligente de compras, notas fiscais NFC-e, despensa e tributos com modo Desktop e Mobile App.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

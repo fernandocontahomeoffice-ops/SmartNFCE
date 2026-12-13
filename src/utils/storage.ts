@@ -120,6 +120,7 @@ export async function dbImportarCompras(
       tributos: raw.tributos,
       tributosDetalhados: raw.tributosDetalhados || null,
       urlQRCode: raw.urlQRCode,
+      urlNFCe: raw.urlNFCe,
       indicadorPagamento: raw.indicadorPagamento,
       tipoIntegracao: raw.tipoIntegracao,
       cnpjCredenciadora: raw.cnpjCredenciadora,
@@ -284,6 +285,7 @@ const KEYS = {
   datasPrevistas: 'smartnfc_datasPrevistasDespensa',
   limiares: 'smartnfc_limiaresAlerta',
   seeded: 'smartnfc_seeded_v1',
+  sessionUnlocked: 'smartnfc_sessionUnlocked',
 };
 
 function readJSON<T>(key: string, fallback: T): T {
@@ -356,5 +358,15 @@ export const prefs = {
   },
   markSeeded() {
     localStorage.setItem(KEYS.seeded, 'true');
+  },
+  getSessionUnlocked(): boolean {
+    return localStorage.getItem(KEYS.sessionUnlocked) === 'true';
+  },
+  setSessionUnlocked(unlocked: boolean) {
+    if (unlocked) {
+      localStorage.setItem(KEYS.sessionUnlocked, 'true');
+    } else {
+      localStorage.removeItem(KEYS.sessionUnlocked);
+    }
   },
 };

@@ -305,6 +305,18 @@ export function parseDataBR(dataHora?: string): Date | null {
   return new Date(y, m, d);
 }
 
+export function formatarDataExtensoBR(dataHora?: string): string {
+  const dt = parseDataBR(dataHora);
+  if (!dt) return (dataHora || '').split(' ')[0] || '';
+  const formatted = new Intl.DateTimeFormat('pt-BR', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(dt);
+  return formatted.charAt(0).toUpperCase() + formatted.slice(1);
+}
+
 export function formatarCNPJ(digitos?: string): string | null {
   const nums = String(digitos || '').replace(/\D/g, '');
   if (nums.length !== 14) return null;
@@ -324,14 +336,26 @@ export function pareceEndereco(valor?: string): boolean {
   return letras >= 5;
 }
 
-export function gerarLinkDanfe(chave?: string): string {
-  const nums = String(chave || '').replace(/\D/g, '');
-  if (nums.length !== 44) return '#';
-  const cnpj = nums.substring(6, 20);
-  const serie = nums.substring(22, 25);
-  const numero = nums.substring(25, 34);
-  return `https://nfeweb.sefaz.go.gov.br/nfeweb/sites/nfce/danfeNFCe?p=${encodeURIComponent(`${nums}|${cnpj}|${serie}|${numero}`)}`;
+const SEFAZ_GO_RENDER_NFCE_BASE =
+  'https://nfeweb.sefaz.go.gov.br/nfeweb/sites/nfce/render/NFCe?chNFe=';
+
+export function gerarLinkNfce(chave?: string, urlNFCe?: string): string {
+  const safeUrl = String(urlNFCe || '').trim();
+  if (/^https:\/\/nfeweb\.sefaz\.go\.gov\.br\/nfeweb\/sites\/nfce\/render\/NFCe\?chNFe=\d{44}(?:&.*)?$/i.test(safeUrl)) {
+    return safeUrl;
+  }
+  const fromChave = String(chave || '').replace(/\D/g, '');
+  if (fromChave.length === 44) {
+    return `${SEFAZ_GO_RENDER_NFCE_BASE}${fromChave}`;
+  }
+  const fromUrl = safeUrl.match(/[?&]chNFe=(\d{44})/i);
+  if (fromUrl) {
+    return `${SEFAZ_GO_RENDER_NFCE_BASE}${fromUrl[1]}`;
+  }
+  return '#';
 }
+
+export const gerarLinkDanfe = gerarLinkNfce;
 
 export function normalizarNome(nome: string): string {
   const nomeLimpo = (nome || '')
@@ -460,7 +484,9 @@ export function parseBookmarkletJSON(
     enderecoFinal = tmp;
   }
 
-  const chave = str('chave');
+  const urlNFCeRaw = str('urlNFCe');
+  const chaveFromUrl = urlNFCeRaw.match(/[?&]chNFe=(\d{44})/i)?.[1] || '';
+  const chave = str('chave') || chaveFromUrl;
   const cnpjDaChave = extrairCNPJDaChave(chave);
   if (cnpjDaChave) {
     cnpjFinal = cnpjDaChave;
@@ -500,6 +526,7 @@ export function parseBookmarkletJSON(
     tributos: str('tributos'),
     tributosDetalhados: (meta.tributosDetalhados as Compra['tributosDetalhados']) || null,
     urlQRCode: str('urlQRCode'),
+    urlNFCe: gerarLinkNfce(chave, urlNFCeRaw) !== '#' ? gerarLinkNfce(chave, urlNFCeRaw) : '',
     indicadorPagamento: str('indicadorPagamento'),
     tipoIntegracao: str('tipoIntegracao'),
     cnpjCredenciadora: str('cnpjCredenciadora'),
@@ -1038,11 +1065,13 @@ export function gerarCSV(compras: Compra[]): string {
 export interface OcorrenciaProduto {
   compraId: number;
   data: string;
+  dataExtenso: string;
   time: number;
   nome: string;
   nomeNormalizado: string;
   qtd: string;
   valor: number;
+  valorPago: number;
   mercado: string;
 }
 
@@ -1087,14 +1116,17 @@ export function buscarHistoricoProduto(
       if (semAcentos(i.nome).includes(q) || semAcentos(norm).includes(q)) {
         const valor = parseBRNumber(i.valor);
         if (valor > 0) {
+          const qtdNum = parseBRNumber(i.quantidade) || 1;
           ocorrencias.push({
             compraId: c.id,
             data,
+            dataExtenso: formatarDataExtensoBR(c.dataHora),
             time,
             nome: i.nome,
             nomeNormalizado: norm,
             qtd: i.quantidade,
             valor,
+            valorPago: valor * qtdNum,
             mercado: c.mercado,
           });
         }

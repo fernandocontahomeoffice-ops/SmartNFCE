@@ -30,20 +30,15 @@ export interface DriveBackupFileMeta {
 }
 
 export const initAuth = (
-  onAuthSuccess?: (user: User, token: string) => void,
-  onAuthFailure?: () => void
+  onAuthUser?: (user: User, token: string | null) => void,
+  onAuthSignedOut?: () => void
 ) => {
   return onAuthStateChanged(auth, (user: User | null) => {
     if (user) {
-      if (cachedAccessToken) {
-        onAuthSuccess?.(user, cachedAccessToken);
-      } else if (!isSigningIn) {
-        cachedAccessToken = null;
-        onAuthFailure?.();
-      }
-    } else {
+      onAuthUser?.(user, cachedAccessToken);
+    } else if (!isSigningIn) {
       cachedAccessToken = null;
-      onAuthFailure?.();
+      onAuthSignedOut?.();
     }
   });
 };

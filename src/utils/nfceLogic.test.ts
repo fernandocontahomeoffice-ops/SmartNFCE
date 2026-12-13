@@ -13,13 +13,19 @@ import {
   extrairCNPJDaChave,
   extrairMesAno,
   filtrarCompras,
+  formatarDataExtensoBR,
   gerarCSV,
+  gerarLinkNfce,
   normalizarNome,
   parseBookmarkletJSON,
   parseBRNumber,
   resolverCnpjEndereco,
 } from './nfceLogic';
-import { criarDadosExemplo, EXEMPLO_JSON_BOOKMARKLET } from '../data/seedData';
+import {
+  criarDadosExemplo,
+  EXEMPLO_JSON_BOOKMARKLET,
+  SEFAZ_BOOKMARKLET,
+} from '../data/seedData';
 
 test('parseBRNumber handles Brazilian and standard decimal formats', () => {
   assert.equal(parseBRNumber('1.234,56'), 1234.56);
@@ -163,8 +169,46 @@ test('buscarHistoricoProduto matches accent-insensitively and computes price sta
     assert.ok(res.porMercado[0].value <= res.porMercado[1].value);
   }
   assert.equal(res.evolucao.length, res.ocorrencias.length);
+  for (const oc of res.ocorrencias) {
+    assert.ok(oc.dataExtenso.includes(' de '), 'expected Brazilian long date format');
+    assert.ok(oc.valorPago >= oc.valor, 'expected valorPago >= unit price');
+  }
+
+  // Verify exact long date formatting (July 6, 2026 is a Monday)
+  assert.equal(formatarDataExtensoBR('06/07/2026 14:30'), 'Segunda-feira, 6 de julho de 2026');
+
+  // Verify fractional quantity valorPago calculation (Banana Prata 1,5 x 7,90 = 11.85)
+  const banana = buscarHistoricoProduto(compras, 'banana');
+  assert.ok(banana.ocorrencias.length >= 1);
+  assert.equal(Number(banana.ocorrencias[0].valorPago.toFixed(2)), 11.85);
 
   const empty = buscarHistoricoProduto(compras, '   ');
   assert.equal(empty.ocorrencias.length, 0);
 });
+
+test('gerarLinkNfce builds SEFAZ-GO render/NFCe?chNFe= URL and rejects unsafe/legacy URLs', () => {
+  const chave = '52261206057223034319650030003666081030772131';
+  const expected = `https://nfeweb.sefaz.go.gov.br/nfeweb/sites/nfce/render/NFCe?chNFe=${chave}`;
+
+  assert.equal(gerarLinkNfce(chave), expected);
+  assert.equal(gerarLinkNfce(chave, 'https://nfeweb.sefaz.go.gov.br/nfeweb/sites/nfce/danfeNFCe?p=123'), expected);
+  assert.equal(gerarLinkNfce(chave, 'javascript:alert(1)'), expected);
+  assert.equal(gerarLinkNfce('', expected), expected);
+  assert.equal(gerarLinkNfce('12345'), '#');
+
+  const parsed = parseBookmarkletJSON(EXEMPLO_JSON_BOOKMARKLET, 'mercado');
+  assert.equal(
+    parsed.urlNFCe,
+    'https://nfeweb.sefaz.go.gov.br/nfeweb/sites/nfce/render/NFCe?chNFe=52261214558209000163650010005091221928374651'
+  );
+});
+
+test('SEFAZ_BOOKMARKLET is syntactically valid JS and builds render/NFCe?chNFe= URL', () => {
+  assert.ok(SEFAZ_BOOKMARKLET.startsWith('javascript:'));
+  const jsBody = SEFAZ_BOOKMARKLET.replace(/^javascript:/, '');
+  assert.doesNotThrow(() => new Function(jsBody));
+  assert.ok(jsBody.includes('nfeweb.sefaz.go.gov.br/nfeweb/sites/nfce/render/NFCe?chNFe='));
+  assert.ok(jsBody.includes('meta.urlNFCe'));
+});
+
 

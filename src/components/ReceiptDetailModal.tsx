@@ -18,7 +18,7 @@ import {
   TODAS_CATEGORIAS,
   categorizarProduto,
   formatCurrency,
-  gerarLinkDanfe,
+  gerarLinkNfce,
   parseBRNumber,
   resolverCnpjEndereco,
 } from '../utils/nfceLogic';
@@ -70,6 +70,7 @@ export function ReceiptDetailModal({
   if (!compra) return null;
 
   const { cnpj, endereco } = resolverCnpjEndereco(compra);
+  const linkNfce = gerarLinkNfce(compra.chave, compra.urlNFCe);
   const naDesp = !!despensaEntry?.incluir;
   const excluidos = despensaEntry?.itensExcluidos || [];
   const incluidosCount = naDesp ? compra.itens.length - excluidos.length : 0;
@@ -336,14 +337,14 @@ export function ReceiptDetailModal({
                     )}
                   </button>
 
-                  {compra.chave && compra.chave.length === 44 && (
+                  {linkNfce !== '#' && (
                     <a
-                      href={gerarLinkDanfe(compra.chave)}
+                      href={linkNfce}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-slate-200 px-3 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
                     >
-                      <ExternalLink className="h-3.5 w-3.5" /> DANFE
+                      <ExternalLink className="h-3.5 w-3.5" /> Acessar NFCE
                     </a>
                   )}
                 </div>

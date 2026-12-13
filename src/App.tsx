@@ -81,7 +81,10 @@ export default function App() {
   // Google Auth & Google Drive Backup state
   const [sessionUnlocked, setSessionUnlocked] = useState<boolean>(() => {
     if (typeof window !== 'undefined') {
-      return new URLSearchParams(window.location.search).get('autostart') === '1';
+      if (new URLSearchParams(window.location.search).get('autostart') === '1') {
+        return true;
+      }
+      return prefs.getSessionUnlocked();
     }
     return false;
   });
@@ -165,7 +168,7 @@ export default function App() {
     };
   }, [refreshData, notify]);
 
-  // Listen to Firebase Auth state (strictly in-memory access token lifecycle)
+  // Listen to Firebase Auth state (persisted login session, strictly in-memory Drive token)
   useEffect(() => {
     const unsub = initAuth(
       (user) => {
@@ -174,6 +177,7 @@ export default function App() {
           email: user.email,
           photoURL: user.photoURL,
         });
+        prefs.setSessionUnlocked(true);
         setSessionUnlocked(true);
       },
       () => {
@@ -234,12 +238,14 @@ export default function App() {
         setAuthSyncStatus('Puxando backup do Google Drive...');
         const backup = await downloadDriveBackup(accessToken, file.id);
         await applyRestoredBackup(backup);
+        prefs.setSessionUnlocked(true);
         setSessionUnlocked(true);
         notify(
           `Backup restaurado do Google Drive (${backup.compras.length} notas).`,
           'success'
         );
       } else {
+        prefs.setSessionUnlocked(true);
         setSessionUnlocked(true);
         notify(
           `Conectado como ${user.displayName || user.email}. Nenhum backup anterior no Drive — salve quando quiser.`,
@@ -267,18 +273,39 @@ export default function App() {
     await logoutGoogle();
     setGoogleUser(null);
     setDriveBackupMeta(null);
+    prefs.setSessionUnlocked(false);
     setSessionUnlocked(false);
     notify('Você saiu da sua conta Google.', 'info');
   }, [notify]);
 
-  const handleRequestSaveDrive = useCallback(async () => {
-    const token = getAccessToken();
-    if (!token) {
-      await handleSignInGoogle();
-      return;
+  const ensureDriveToken = useCallback(async (): Promise<string | null> => {
+    const existing = getAccessToken();
+    if (existing) return existing;
+    try {
+      const { user, accessToken } = await googleSignIn();
+      setGoogleUser({
+        displayName: user.displayName,
+        email: user.email,
+        photoURL: user.photoURL,
+      });
+      prefs.setSessionUnlocked(true);
+      setSessionUnlocked(true);
+      return accessToken;
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Não foi possível autorizar acesso ao Google Drive.';
+      if (!msg.includes('popup-closed-by-user')) {
+        notify(msg, 'error');
+      }
+      return null;
     }
+  }, [notify]);
+
+  const handleRequestSaveDrive = useCallback(async () => {
     setDriveBusy(true);
     try {
+      const token = await ensureDriveToken();
+      if (!token) return;
       const existing = await findDriveBackupFile(token);
       setDriveBackupMeta(existing);
       setDriveConfirm({
@@ -298,16 +325,13 @@ export default function App() {
     } finally {
       setDriveBusy(false);
     }
-  }, [handleSignInGoogle, todasCompras.length, listaCompras.length, notify]);
+  }, [ensureDriveToken, todasCompras.length, listaCompras.length, notify]);
 
   const handleRequestRestoreDrive = useCallback(async () => {
-    const token = getAccessToken();
-    if (!token) {
-      await handleSignInGoogle();
-      return;
-    }
     setDriveBusy(true);
     try {
+      const token = await ensureDriveToken();
+      if (!token) return;
       const existing = await findDriveBackupFile(token);
       setDriveBackupMeta(existing);
       if (!existing) {
@@ -331,7 +355,7 @@ export default function App() {
     } finally {
       setDriveBusy(false);
     }
-  }, [handleSignInGoogle, todasCompras.length, listaCompras.length, notify]);
+  }, [ensureDriveToken, todasCompras.length, listaCompras.length, notify]);
 
   const handleConfirmDriveAction = useCallback(async () => {
     if (!driveConfirm) return;
@@ -725,6 +749,7 @@ export default function App() {
         onToggleDarkMode={() => setDarkMode((d) => !d)}
         onSignInGoogle={handleSignInGoogle}
         onContinueLocal={() => {
+          prefs.setSessionUnlocked(true);
           setSessionUnlocked(true);
           notify('Modo local ativado. Conecte o Google Drive em Backup quando quiser.', 'info');
         }}

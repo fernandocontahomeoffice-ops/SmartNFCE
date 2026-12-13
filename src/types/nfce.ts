@@ -97,6 +97,7 @@ export interface Compra {
   tributos?: string;
   tributosDetalhados?: TributosDetalhados | null;
   urlQRCode?: string;
+  urlNFCe?: string;
   indicadorPagamento?: string;
   tipoIntegracao?: string;
   cnpjCredenciadora?: string;

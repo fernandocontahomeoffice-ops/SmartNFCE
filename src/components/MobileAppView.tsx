@@ -584,8 +584,8 @@ export function MobileAppView(props: SmartNFCViewProps) {
                   <section className="rounded-3xl border border-slate-200/80 bg-white p-4 dark:border-slate-800 dark:bg-[#161322]">
                     <h2 className="mb-1 text-sm font-bold">Histórico de Preços por Produto</h2>
                     <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">
-                      Digite o nome acima ou toque em um produto frequente para ver a variação de
-                      preço e onde saiu mais barato.
+                      Digite o nome acima ou toque em um produto frequente para ver todas as compras
+                      e a evolução de preço.
                     </p>
                     {topProdutos.length === 0 ? (
                       <p className="py-4 text-center text-xs text-slate-500 dark:text-slate-400">
@@ -687,6 +687,65 @@ export function MobileAppView(props: SmartNFCViewProps) {
                     </div>
                   </section>
 
+                  {/* All Purchases of this Product */}
+                  <div className="space-y-2.5">
+                    {historicoProduto.ocorrencias.map((oc, idx) => {
+                      const compraOrig = todasCompras.find((c) => c.id === oc.compraId);
+                      return (
+                        <button
+                          key={`${oc.compraId}-${oc.nome}-${idx}`}
+                          type="button"
+                          onClick={() => compraOrig && onSelectCompra(compraOrig)}
+                          className="block w-full rounded-2xl border border-slate-200/80 bg-white p-3.5 text-left transition-transform active:scale-[0.99] dark:border-slate-800 dark:bg-[#161322]"
+                        >
+                          <div className="flex items-start justify-between gap-2.5">
+                            <div className="min-w-0 flex-1 text-xs font-bold leading-snug text-slate-900 dark:text-slate-100">
+                              {oc.nome}
+                            </div>
+                            <div className="max-w-[48%] shrink-0 text-right text-[11px] leading-snug font-medium text-slate-500 dark:text-slate-400">
+                              {oc.dataExtenso}
+                            </div>
+                          </div>
+
+                          <div className="mt-3 grid grid-cols-4 gap-1.5 border-t border-slate-100 pt-2.5 dark:border-slate-800/80">
+                            <div>
+                              <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                                Valor Unit.
+                              </div>
+                              <div className="mt-0.5 font-mono-num text-xs font-bold text-slate-900 dark:text-slate-100">
+                                {formatCurrency(oc.valor)}
+                              </div>
+                            </div>
+                            <div>
+                              <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                                Qtd.
+                              </div>
+                              <div className="mt-0.5 font-mono-num text-xs font-bold text-slate-900 dark:text-slate-100">
+                                {oc.qtd}
+                              </div>
+                            </div>
+                            <div>
+                              <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                                Valor pago
+                              </div>
+                              <div className="mt-0.5 font-mono-num text-xs font-bold text-teal-700 dark:text-teal-300">
+                                {formatCurrency(oc.valorPago)}
+                              </div>
+                            </div>
+                            <div>
+                              <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                                Valor médio
+                              </div>
+                              <div className="mt-0.5 font-mono-num text-xs font-bold text-violet-700 dark:text-violet-300">
+                                {formatCurrency(historicoProduto.precoMedio)}
+                              </div>
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
                   {/* Price Evolution Chart (when >= 2 purchases) */}
                   {historicoProduto.evolucao.length >= 2 && (
                     <section className="rounded-3xl border border-slate-200/80 bg-white p-4 dark:border-slate-800 dark:bg-[#161322]">
@@ -704,52 +763,6 @@ export function MobileAppView(props: SmartNFCViewProps) {
                       />
                     </section>
                   )}
-
-                  {/* Average Price by Market */}
-                  {historicoProduto.porMercado.length > 0 && (
-                    <section className="rounded-3xl border border-slate-200/80 bg-white p-4 dark:border-slate-800 dark:bg-[#161322]">
-                      <div className="mb-3 flex items-center justify-between">
-                        <h2 className="text-sm font-bold">Preço Médio por Mercado</h2>
-                        <span className="text-[11px] text-teal-700 dark:text-teal-300">
-                          Mais barato no topo
-                        </span>
-                      </div>
-                      <HorizontalBarList items={historicoProduto.porMercado} />
-                    </section>
-                  )}
-
-                  {/* Chronological Occurrences */}
-                  <section className="rounded-3xl border border-slate-200/80 bg-white p-4 dark:border-slate-800 dark:bg-[#161322]">
-                    <h2 className="mb-2 text-sm font-bold">Ocorrências nas Notas</h2>
-                    <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                      {historicoProduto.ocorrencias.map((oc, idx) => {
-                        const compraOrig = todasCompras.find((c) => c.id === oc.compraId);
-                        return (
-                          <button
-                            key={`${oc.compraId}-${oc.nome}-${idx}`}
-                            type="button"
-                            onClick={() => compraOrig && onSelectCompra(compraOrig)}
-                            className="flex min-h-[60px] w-full items-center justify-between gap-3 py-2.5 text-left active:opacity-75"
-                          >
-                            <div className="min-w-0 flex-1">
-                              <div className="truncate text-xs font-semibold text-slate-900 dark:text-slate-100">
-                                {oc.nome}
-                              </div>
-                              <div className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
-                                {oc.data} · {oc.mercado} · Qtd {oc.qtd}
-                              </div>
-                            </div>
-                            <div className="flex shrink-0 items-center gap-1">
-                              <span className="font-mono-num text-sm font-bold text-teal-700 dark:text-teal-300">
-                                {formatCurrency(oc.valor)}
-                              </span>
-                              <ChevronRight className="h-4 w-4 text-slate-400" />
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </section>
                 </div>
               )}
             </div>
